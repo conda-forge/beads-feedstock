@@ -31,9 +31,56 @@ build:
       - let prefix = $env.LIBRARY_PREFIX? | default $env.PREFIX
       # build main app and generate license data
       # upstream refs: https://github.com/gastownhall/beads/blob/main/docs/INSTALLING.md & https://github.com/gastownhall/beads/blob/main/.goreleaser.yml
-      - let default_branch = (http get https://api.github.com/repos/gastownhall/beads).default_branch
-      - let commit_hash = (http get https://api.github.com/repos/gastownhall/beads/commits/v${{ version }}).sha
-      - let short_commit_hash = ($commit_hash | str substring 0..6)
+      # Resolve the commit SHA that the version tag points to, and the repo's
+      # default branch, via `git ls-remote`: git's smart HTTP transport on
+      # github.com is not subject to the GitHub REST API's unauthenticated per-IP
+      # rate limit (60/h) that makes api.github.com calls from CI runners fail
+      # intermittently with 403. Both the tag ref and its peeled "^{}" form are
+      # requested so that this works for annotated tags (tag object -> commit)
+      # and lightweight tags (ref already is the commit).
+      - |
+        def get-commit-hash [
+            url: string
+            tag: string
+            delays: list<duration> = [5sec 15sec 30sec 1min 3min]
+        ] {
+            for $delay in $delays {
+                let result = (
+                    do { ^git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=30 ls-remote $url $tag $'($tag)^{}' } | complete
+                )
+                if ($result.exit_code == 0) and ($result.stdout | is-not-empty) {
+                    return ($result.stdout
+                        | lines
+                        | split column "\t" sha ref
+                        | where ref ends-with "^{}"
+                        | get -o 0.sha
+                        | default ($result.stdout | lines | split column "\t" sha ref | get -o 0.sha))
+                }
+                sleep $delay
+            }
+            error make {msg: $'could not resolve the commit SHA for tag ($tag) at ($url) after ($delays | length) attempts'}
+        }
+        def get-default-branch [
+            url: string
+            delays: list<duration> = [5sec 15sec 30sec 1min 3min]
+        ] {
+            for $delay in $delays {
+                let result = (
+                    do { ^git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=30 ls-remote --symref $url HEAD } | complete
+                )
+                if ($result.exit_code == 0) and ($result.stdout | is-not-empty) {
+                    let branch = ($result.stdout | lines | first | parse "ref: refs/heads/{branch}\tHEAD" | get -o 0.branch)
+                    if $branch != null {
+                        return $branch
+                    }
+                }
+                sleep $delay
+            }
+            error make {msg: $'could not resolve the default branch at ($url) after ($delays | length) attempts'}
+        }
+        let commit_hash = (get-commit-hash https://github.com/gastownhall/beads $'refs/tags/v${{ version }}')
+        let short_commit_hash = ($commit_hash | str substring 0..6)
+        let default_branch = (get-default-branch https://github.com/gastownhall/beads)
       - ^go build -o=($prefix)/bin/ -v -ldflags=$'-s -w -X main.Branch=($default_branch) -X main.Build=($short_commit_hash) -X main.Commit=($commit_hash) -X main.Version=${{ version }}' -tags=gms_pure_go ./cmd/bd
       - ^go-licenses save ./cmd/bd --save_path=library_licenses --ignore=github.com/apache/arrow/go/arrow --ignore=github.com/apache/thrift/lib/go/thrift --ignore=github.com/dolthub/eventkit --ignore=github.com/dolthub/eventkit/transport/ga4 --ignore=github.com/kch42/buzhash --ignore=github.com/mattn/go-localereader
       # merge library license files
