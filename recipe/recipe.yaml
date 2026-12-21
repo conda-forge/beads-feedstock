@@ -1,5 +1,5 @@
 context:
-  version: "1.4.0"
+  version: "1.4.1"
 
 package:
   name: beads
@@ -7,11 +7,11 @@ package:
 
 source:
   - url: https://github.com/gastownhall/beads/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: 6894c1663886dfad7c55afca1ce2c1120344b88c4d8a3000637c602332ed0b69
+    sha256: 2a2ea26227dff2a431c2da82adfb39dcdd3cccc4d83f8c42b4dac428f13e2f06
   # the following dependencies miss standard license file layout, so we have to manually add their license files
   # (`github.com/dolthub/eventkit` has no license)
   - url: https://raw.githubusercontent.com/apache/arrow-go/main/LICENSE.txt
-    sha256: ff2fe52b8dfd2574c6ea7f0c407948c857f62672c2a3a9a17083ee10af8067ef
+    sha256: 1cbb6eeec814a336ed1553adae7f383580f4539b33b8f925a6b87af02961c74f
     target_directory: library_licenses_2/github.com/apache/arrow-go
   - url: https://raw.githubusercontent.com/apache/thrift/master/LICENSE
     sha256: c866aafb79e8d5885eabb9d44a0105c8fcca35d26c5088025b131a908458a8af
