@@ -1,5 +1,5 @@
 context:
-  version: "1.4.1"
+  version: "1.4.2"
 
 package:
   name: beads
@@ -7,7 +7,7 @@ package:
 
 source:
   - url: https://github.com/gastownhall/beads/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: 2a2ea26227dff2a431c2da82adfb39dcdd3cccc4d83f8c42b4dac428f13e2f06
+    sha256: 4db31daa984c3cb5c8f7ef35b29439d1f7b002f778948cf1fc278b18f8db938f
   # the following dependencies miss standard license file layout, so we have to manually add their license files
   # (`github.com/dolthub/eventkit` has no license)
   - url: https://raw.githubusercontent.com/apache/arrow-go/main/LICENSE.txt
